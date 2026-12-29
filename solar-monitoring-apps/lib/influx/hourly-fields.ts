@@ -1,4 +1,4 @@
-/** Allowed `_field` names for `/api/kpi/hourly` (must match firmware line protocol). */
+/** Allowed `_field` names for `/api/kpi/hourly` (field names written by the firmware). */
 export const INFLUX_CHART_FIELDS = [
   "mppt_charging_power",
   "inverter_ac_power",

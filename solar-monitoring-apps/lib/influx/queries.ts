@@ -1,10 +1,5 @@
 import type { InfluxChartField } from "@/lib/influx/hourly-fields";
-import {
-  CHART_FIELD_SOURCE,
-  INFLUX_DEVICE_TAG,
-  INFLUX_MEASUREMENT_INVERTER,
-  INFLUX_MEASUREMENT_MPPT,
-} from "@/lib/influx/influx-schema";
+import { INFLUX_DEVICE_TAG, INFLUX_MEASUREMENT } from "@/lib/influx/influx-schema";
 
 export type KpiRangePreset = "1h" | "6h" | "24h" | "7d";
 
@@ -45,29 +40,21 @@ export function parseFluxEveryToHours(every: string): number {
   return 1;
 }
 
-function buildLatestLastPerFieldFlux(params: LatestKpiFluxParams & { measurement: string }) {
+/** Newest value of every field for one device. */
+export function buildLatestFieldsFlux(params: LatestKpiFluxParams) {
   const bucket = escapeFluxStringLiteral(params.bucket);
   const deviceId = escapeFluxStringLiteral(params.deviceId);
-  const measurement = escapeFluxStringLiteral(params.measurement);
 
   return [
     `from(bucket: "${bucket}")`,
     `  |> range(start: -${params.range})`,
-    `  |> filter(fn: (r) => r._measurement == "${measurement}")`,
+    `  |> filter(fn: (r) => r._measurement == "${INFLUX_MEASUREMENT}")`,
     `  |> filter(fn: (r) => r["${INFLUX_DEVICE_TAG}"] == "${deviceId}")`,
+    // `charging_status` is a tag, so one field can span several series.
     `  |> group(columns: ["_field"])`,
+    `  |> sort(columns: ["_time"])`,
     `  |> last()`,
   ].join("\n");
-}
-
-/** Latest MPPT fields (measurement `mppt`, tag `device`). */
-export function buildLatestMpptLastFieldsFlux(params: LatestKpiFluxParams) {
-  return buildLatestLastPerFieldFlux({ ...params, measurement: INFLUX_MEASUREMENT_MPPT });
-}
-
-/** Latest inverter fields (measurement `inverter`, tag `device`). */
-export function buildLatestInverterLastFieldsFlux(params: LatestKpiFluxParams) {
-  return buildLatestLastPerFieldFlux({ ...params, measurement: INFLUX_MEASUREMENT_INVERTER });
 }
 
 /** Mean of a numeric field over `range`, bucketed by `aggregateEveryForRange(range)`. */
@@ -82,16 +69,15 @@ export function buildHourlyMeanFlux(params: HourlyMeanFluxParams) {
   const bucket = escapeFluxStringLiteral(params.bucket);
   const deviceId = escapeFluxStringLiteral(params.deviceId);
   const every = aggregateEveryForRange(params.range);
-  const spec = CHART_FIELD_SOURCE[params.field];
-  const measurement = escapeFluxStringLiteral(spec.measurement);
-  const influxField = escapeFluxStringLiteral(spec.influxField);
+  const field = escapeFluxStringLiteral(params.field);
 
   return [
     `from(bucket: "${bucket}")`,
     `  |> range(start: -${params.range})`,
-    `  |> filter(fn: (r) => r._measurement == "${measurement}")`,
+    `  |> filter(fn: (r) => r._measurement == "${INFLUX_MEASUREMENT}")`,
     `  |> filter(fn: (r) => r["${INFLUX_DEVICE_TAG}"] == "${deviceId}")`,
-    `  |> filter(fn: (r) => r._field == "${influxField}")`,
+    `  |> filter(fn: (r) => r._field == "${field}")`,
+    `  |> group(columns: ["_field"])`,
     `  |> aggregateWindow(every: ${every}, fn: mean, createEmpty: true)`,
   ].join("\n");
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { getQueryApi } from "@/lib/influx/client";
 import { mergeLatestFieldRowsToCanonicalRow } from "@/lib/influx/influx-schema";
-import { buildLatestInverterLastFieldsFlux, buildLatestMpptLastFieldsFlux, type KpiRangePreset } from "@/lib/influx/queries";
+import { buildLatestFieldsFlux, type KpiRangePreset } from "@/lib/influx/queries";
 import { normalizeLatestKpi } from "@/lib/influx/normalize";
 
 export const runtime = "nodejs";
@@ -74,17 +74,12 @@ export async function GET(request: Request) {
   }
 
   const { deviceId, range } = parsed.data;
-  const latestArgs = { bucket: env.INFLUX_BUCKET, deviceId, range } as const;
-  const mpptFlux = buildLatestMpptLastFieldsFlux(latestArgs);
-  const inverterFlux = buildLatestInverterLastFieldsFlux(latestArgs);
+  const flux = buildLatestFieldsFlux({ bucket: env.INFLUX_BUCKET, deviceId, range });
 
   try {
     const queryApi = await getQueryApi();
-    const [mpptRows, inverterRows] = await Promise.all([
-      queryApi.collectRows(mpptFlux) as Promise<Array<Record<string, unknown>>>,
-      queryApi.collectRows(inverterFlux) as Promise<Array<Record<string, unknown>>>,
-    ]);
-    const merged = mergeLatestFieldRowsToCanonicalRow(mpptRows, inverterRows);
+    const rows = (await queryApi.collectRows(flux)) as Array<Record<string, unknown>>;
+    const merged = mergeLatestFieldRowsToCanonicalRow(rows);
     const body = normalizeLatestKpi({ deviceId, range, rows: [merged], asOf: new Date() });
     return json(200, body);
   } catch {
