@@ -58,6 +58,12 @@ Plan: 2 of 2
 - What is the acceptable staleness window before UI marks data as “stale” for this deployment?
 - Should Phase 2 queries default to aggregation/downsampling to protect UI performance for dense series?
 
+### Quick Tasks Completed
+
+| # | Description | Date | Directory |
+|---|-------------|------|-----------|
+| 261230-lvw | Redesign solar dashboard with 3D panel, data aligned to firmware | 2026-12-30 | [261230-lvw](./quick/261230-lvw-redesign-solar-dashboard-with-3d-panel/) |
+
 ## Session Continuity
 
 **Last Activity**: Completed `01-02-PLAN.md` — `.planning/phases/01-influx-foundation-single-device-shell/01-02-SUMMARY.md`  

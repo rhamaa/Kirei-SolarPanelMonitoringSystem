@@ -1,58 +1,27 @@
 import type { KpiRangePreset } from "@/lib/influx/queries";
 
 /** Influx uses UTC; charts show operator time in WIB. */
-export const CHART_DISPLAY_TIMEZONE = "Asia/Jakarta" as const;
+const TIME_ZONE = "Asia/Jakarta";
 
-const clockHm: Intl.DateTimeFormatOptions = {
-  timeZone: CHART_DISPLAY_TIMEZONE,
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  hourCycle: "h23",
-};
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+const dayMonth = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, day: "numeric", month: "short" });
+const weekday = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, weekday: "short" });
 
-const clockDate: Intl.DateTimeFormatOptions = {
-  timeZone: CHART_DISPLAY_TIMEZONE,
-  day: "numeric",
-  month: "short",
-};
-
-/** X-axis tick and row `label` for Influx-backed Recharts. */
-export function formatInfluxTick(ms: number, range: KpiRangePreset): string {
-  const d = new Date(ms);
-  if (Number.isNaN(d.getTime())) return "—";
-  if (range === "7d") {
-    return d.toLocaleDateString("en-GB", clockDate);
-  }
-  return d.toLocaleTimeString("en-GB", clockHm);
+export function formatTick(ms: number, range: KpiRangePreset): string {
+  return (range === "7d" ? dayMonth : clock).format(ms);
 }
 
-/** Full timestamp for tooltips (ISO instant → local WIB string). */
-export function formatInfluxIsoTooltipWib(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return (
-    d.toLocaleString("en-GB", {
-      timeZone: CHART_DISPLAY_TIMEZONE,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      ...clockHm,
-      second: "2-digit",
-    }) + " WIB"
-  );
+export function formatTooltipTime(ms: number): string {
+  return `${dayMonth.format(ms)}, ${clock.format(ms)} WIB`;
 }
 
-/** Local clock hour 0–23 in WIB for a bucket’s start time. */
-export function clockHourWibFromIso(iso: string): number | null {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: CHART_DISPLAY_TIMEZONE,
-    hour: "2-digit",
-    hour12: false,
-    hourCycle: "h23",
-  }).formatToParts(d);
-  const h = parts.find((p) => p.type === "hour")?.value;
-  return h != null ? parseInt(h, 10) : null;
+/** `date` is a WIB calendar day (`YYYY-MM-DD`). */
+export function formatDay(date: string, style: "weekday" | "full"): string {
+  const noon = Date.parse(`${date}T12:00:00+07:00`);
+  return style === "weekday" ? weekday.format(noon) : `${weekday.format(noon)} ${dayMonth.format(noon)}`;
+}
+
+/** Hour of day in WIB with fraction, e.g. 13.5. */
+export function wibHour(ms: number): number {
+  return ((ms + 7 * 3_600_000) % 86_400_000) / 3_600_000;
 }

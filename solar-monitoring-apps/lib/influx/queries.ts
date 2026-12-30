@@ -1,83 +1,80 @@
-import type { InfluxChartField } from "@/lib/influx/hourly-fields";
-import { INFLUX_DEVICE_TAG, INFLUX_MEASUREMENT } from "@/lib/influx/influx-schema";
+import {
+  CHARGING_STATUS_TAG,
+  INFLUX_DEVICE_TAG,
+  INFLUX_MEASUREMENT,
+  INVERTER_BOUNDS,
+  MPPT_BOUNDS,
+} from "@/lib/influx/influx-schema";
 
-export type KpiRangePreset = "1h" | "6h" | "24h" | "7d";
+export const KPI_RANGES = ["1h", "6h", "24h", "7d"] as const;
+export type KpiRangePreset = (typeof KPI_RANGES)[number];
 
-type LatestKpiFluxParams = {
-  bucket: string;
-  deviceId: string;
-  range: KpiRangePreset;
-};
+/** Window per range: 60 to 100 points on screen. */
+export const WINDOW_FOR_RANGE: Record<KpiRangePreset, string> = { "1h": "1m", "6h": "5m", "24h": "15m", "7d": "2h" };
 
-function escapeFluxStringLiteral(value: string) {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+/** Fields drawn over time. */
+export const HISTORY_FIELDS = {
+  mppt_charging_power: MPPT_BOUNDS.mppt_charging_power,
+  inverter_ac_power: INVERTER_BOUNDS.inverter_ac_power,
+  mppt_pv_voltage: MPPT_BOUNDS.mppt_pv_voltage,
+  mppt_battery_voltage: MPPT_BOUNDS.mppt_battery_voltage,
+} as const;
+
+function fluxString(value: string) {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-/** `aggregateWindow` step sized for readable buckets per dashboard range. */
-export function aggregateEveryForRange(range: KpiRangePreset): string {
-  switch (range) {
-    case "1h":
-      return "2m";
-    case "6h":
-      return "15m";
-    case "24h":
-      return "1h";
-    case "7d":
-      return "6h";
-    default:
-      return "1h";
-  }
+function fluxFloat(value: number) {
+  return Number.isInteger(value) ? value.toFixed(1) : String(value);
 }
 
-/** Convert Flux duration literal (`2m`, `1h`, …) to hours (for energy from mean power). */
-export function parseFluxEveryToHours(every: string): number {
-  const m = every.match(/^(\d+)m$/i);
-  if (m) return Number(m[1]) / 60;
-  const h = every.match(/^(\d+)h$/i);
-  if (h) return Number(h[1]);
-  const s = every.match(/^(\d+)s$/i);
-  if (s) return Number(s[1]) / 3600;
-  return 1;
-}
-
-/** Newest value of every field for one device. */
-export function buildLatestFieldsFlux(params: LatestKpiFluxParams) {
-  const bucket = escapeFluxStringLiteral(params.bucket);
-  const deviceId = escapeFluxStringLiteral(params.deviceId);
-
+function deviceSource(bucket: string, deviceId: string, range: string) {
   return [
-    `from(bucket: "${bucket}")`,
-    `  |> range(start: -${params.range})`,
-    `  |> filter(fn: (r) => r._measurement == "${INFLUX_MEASUREMENT}")`,
-    `  |> filter(fn: (r) => r["${INFLUX_DEVICE_TAG}"] == "${deviceId}")`,
-    // `charging_status` is a tag, so one field can span several series.
-    `  |> group(columns: ["_field"])`,
-    `  |> sort(columns: ["_time"])`,
-    `  |> last()`,
+    `from(bucket: ${fluxString(bucket)})`,
+    `  |> range(start: -${range})`,
+    `  |> filter(fn: (r) => r._measurement == "${INFLUX_MEASUREMENT}" and r["${INFLUX_DEVICE_TAG}"] == ${fluxString(deviceId)})`,
   ].join("\n");
 }
 
-/** Mean of a numeric field over `range`, bucketed by `aggregateEveryForRange(range)`. */
-export type HourlyMeanFluxParams = {
-  bucket: string;
-  deviceId: string;
-  field: InfluxChartField;
-  range: KpiRangePreset;
-};
+/** Newest value of every field, however long ago the device last reported (30 days back). */
+export function buildLatestFlux(args: { bucket: string; deviceId: string }) {
+  return [
+    deviceSource(args.bucket, args.deviceId, "30d"),
+    // `charging_status` is a tag, so a field spans several series: newest per series, then overall.
+    `  |> last()`,
+    `  |> group(columns: ["_field"])`,
+    `  |> sort(columns: ["_time"])`,
+    `  |> last()`,
+    `  |> keep(columns: ["_field", "_time", "_value", "${CHARGING_STATUS_TAG}"])`,
+  ].join("\n");
+}
 
-export function buildHourlyMeanFlux(params: HourlyMeanFluxParams) {
-  const bucket = escapeFluxStringLiteral(params.bucket);
-  const deviceId = escapeFluxStringLiteral(params.deviceId);
-  const every = aggregateEveryForRange(params.range);
-  const field = escapeFluxStringLiteral(params.field);
+/**
+ * Window means of the charted fields, impossible samples left out, plus the share of samples
+ * per window in which the inverter meter had data (`inverter_valid`).
+ */
+export function buildHistoryFlux(args: { bucket: string; deviceId: string; range: string; every: string }) {
+  const window = [
+    `  |> group(columns: ["_field"])`,
+    `  |> aggregateWindow(every: ${args.every}, fn: mean, createEmpty: true, timeSrc: "_start")`,
+    `  |> keep(columns: ["_field", "_time", "_value"])`,
+  ];
 
   return [
-    `from(bucket: "${bucket}")`,
-    `  |> range(start: -${params.range})`,
-    `  |> filter(fn: (r) => r._measurement == "${INFLUX_MEASUREMENT}")`,
-    `  |> filter(fn: (r) => r["${INFLUX_DEVICE_TAG}"] == "${deviceId}")`,
-    `  |> filter(fn: (r) => r._field == "${field}")`,
-    `  |> group(columns: ["_field"])`,
-    `  |> aggregateWindow(every: ${every}, fn: mean, createEmpty: true)`,
+    `data = ${deviceSource(args.bucket, args.deviceId, args.range)}`,
+    ...Object.entries(HISTORY_FIELDS).flatMap(([field, [min, max]]) => [
+      ``,
+      `data`,
+      `  |> filter(fn: (r) => r._field == "${field}")`,
+      `  |> filter(fn: (r) => r._value >= ${fluxFloat(min)} and r._value <= ${fluxFloat(max)})`,
+      ...window,
+      `  |> yield(name: "${field}")`,
+    ]),
+    ``,
+    `data`,
+    `  |> filter(fn: (r) => r._field == "inverter_valid")`,
+    `  |> toFloat()`,
+    ...window,
+    `  |> yield(name: "inverter_valid")`,
   ].join("\n");
 }

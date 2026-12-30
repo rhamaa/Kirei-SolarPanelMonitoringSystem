@@ -1,59 +1,41 @@
+import type { InverterField, MpptField } from "@/lib/influx/influx-schema";
 import type { KpiRangePreset } from "@/lib/influx/queries";
 
-export type LatestKpiValue = {
-  value: number | null;
-  unit: string;
-  time: string | null;
-};
-
-/** Latest numeric fields from Influx pivot row (firmware / `SendDataTask`). */
-export type DeviceSnapshot = {
-  mppt_pv_voltage: number | null;
-  mppt_charging_power: number | null;
-  mppt_charging_current: number | null;
-  mppt_battery_voltage: number | null;
-  /** 0–100 from Influx `battery_soc` (mppt). */
-  mppt_battery_soc: number | null;
-  mppt_load_current: number | null;
-  mppt_load_power: number | null;
+/** Newest reading; `null` means the device did not measure it (or sent an impossible value). */
+export type DeviceSnapshot = Record<MpptField | InverterField, number | null> & {
+  charging_status: number | null;
   mppt_fault_code: number | null;
-  inverter_valid: number | null;
-  inverter_ac_voltage: number | null;
-  inverter_ac_current: number | null;
-  inverter_ac_power: number | null;
-  inverter_ac_energy: number | null;
-  inverter_ac_frequency: number | null;
-  inverter_ac_power_factor: number | null;
-  inverter_ac_apparent_power: number | null;
+  inverter_valid: boolean | null;
+  wifi_rssi: number | null;
 };
 
 export type LatestKpiResponse = {
   deviceId: string;
-  range: KpiRangePreset;
+  /** Server clock when read. */
   asOf: string;
-  values: Record<string, LatestKpiValue>;
+  /** Timestamp of the newest point. */
+  time: string | null;
   snapshot: DeviceSnapshot;
 };
 
-/** One bucket from Influx `aggregateWindow(every: 1h, fn: mean)` (native field units). */
-export type HourlyMeanPoint = {
-  time: string;
-  value: number | null;
+/** One time window; values are means over the window. */
+export type HistoryPoint = {
+  t: number;
+  /** Length of the window in hours (the first and last are cut short). */
+  hours: number;
+  pvPower: number | null;
+  acPower: number | null;
+  pvVoltage: number | null;
+  batteryVoltage: number | null;
 };
 
-/** Rows from Influx before attaching range / bucket metadata (added in API route). */
-export type HourlySeriesCore = {
+export type HistoryResponse = {
   deviceId: string;
-  field: string;
-  asOf: string;
-  points: HourlyMeanPoint[];
-};
-
-export type HourlySeriesResponse = HourlySeriesCore & {
   range: KpiRangePreset;
-  /** Flux `aggregateWindow(every: …)` duration, e.g. `2m`, `1h`. */
-  aggregateEvery: string;
-  /** Hours per bucket; used with mean power (W) to approximate kWh. */
-  bucketDurationHours: number;
+  asOf: string;
+  points: HistoryPoint[];
 };
 
+/** Energy per calendar day in WIB, oldest first. */
+export type DailyEnergy = { date: string; pvKwh: number | null; acKwh: number | null };
+export type DailyResponse = { deviceId: string; days: DailyEnergy[] };
