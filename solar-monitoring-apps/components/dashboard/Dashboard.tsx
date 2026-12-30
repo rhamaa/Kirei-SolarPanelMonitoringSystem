@@ -10,6 +10,7 @@ import { Card, Reading, Swatch } from "./Card";
 import { DailyChart, PowerChart, VoltageChart } from "./charts";
 import { PanelStage } from "./PanelStage";
 import { BalanceCard, HealthCard, InverterCard } from "./SystemCards";
+import { ThemeToggle } from "./ThemeToggle";
 import { usePolled } from "./use-polled";
 
 /** The firmware writes every 5 s; averages and days move far slower. */
@@ -76,7 +77,7 @@ function DeviceForm({ deviceId, onApply }: { deviceId: string; onApply: (id: str
         aria-describedby={invalid ? "device-error" : undefined}
         autoComplete="off"
         spellCheck={false}
-        className={`h-11 w-52 rounded-full border bg-surface pl-4 pr-16 text-sm ${invalid ? "border-bad" : "border-line"}`}
+        className={`h-11 w-52 rounded-full md:w-44 lg:w-52 border bg-surface pl-4 pr-16 text-sm ${invalid ? "border-bad" : "border-line"}`}
       />
       <button
         type="submit"
@@ -139,8 +140,9 @@ export function Dashboard(props: {
             </div>
           </div>
           <RangePicker value={range} onChange={setRange} />
-          <div className="md:justify-self-end">
+          <div className="flex items-center gap-2 md:justify-self-end">
             <DeviceForm deviceId={deviceId} onApply={setDeviceId} />
+            <ThemeToggle />
           </div>
         </header>
 

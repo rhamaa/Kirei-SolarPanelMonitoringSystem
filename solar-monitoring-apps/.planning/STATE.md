@@ -63,6 +63,7 @@ Plan: 2 of 2
 | # | Description | Date | Directory |
 |---|-------------|------|-----------|
 | 261230-lvw | Redesign solar dashboard with 3D panel, data aligned to firmware | 2026-12-30 | [261230-lvw](./quick/261230-lvw-redesign-solar-dashboard-with-3d-panel/) |
+| 261230-thm | Light and dark mode button | 2026-12-30 | [261230-thm](./quick/261230-thm-light-dark-toggle/) |
 
 ## Session Continuity
 

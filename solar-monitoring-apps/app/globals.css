@@ -2,40 +2,30 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #e6e9ee;
-  --shell: #f8f9fb;
-  --surface: #ffffff;
-  --line: #e3e7ed;
-  --track: #edf0f5;
-  --text: #131a24;
-  --muted: #5c6777;
+  --bg: light-dark(#e6e9ee, #0c0f14);
+  --shell: light-dark(#f8f9fb, #11151b);
+  --surface: light-dark(#ffffff, #171b22);
+  --line: light-dark(#e3e7ed, #282e38);
+  --track: light-dark(#edf0f5, #222832);
+  --text: light-dark(#131a24, #edf0f4);
+  --muted: light-dark(#5c6777, #9aa5b4);
   /* Series colours, checked for colour-blind separation: solar, AC output, battery. */
-  --solar: #2f62f0;
-  --ac: #d96f0e;
-  --battery: #b23fc4;
-  --good: #17803f;
-  --good-soft: #e5f5ea;
-  --bad: #bb2a20;
-  --bad-soft: #fdecea;
+  --solar: light-dark(#2f62f0, #5b86ff);
+  --ac: light-dark(#d96f0e, #d97a1f);
+  --battery: light-dark(#b23fc4, #c05ad0);
+  --good: light-dark(#17803f, #5fcb86);
+  --good-soft: light-dark(#e5f5ea, #173023);
+  --bad: light-dark(#bb2a20, #f58a80);
+  --bad-soft: light-dark(#fdecea, #391c1a);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0c0f14;
-    --shell: #11151b;
-    --surface: #171b22;
-    --line: #282e38;
-    --track: #222832;
-    --text: #edf0f4;
-    --muted: #9aa5b4;
-    --solar: #5b86ff;
-    --ac: #d97a1f;
-    --battery: #c05ad0;
-    --good: #5fcb86;
-    --good-soft: #173023;
-    --bad: #f58a80;
-    --bad-soft: #391c1a;
-  }
+/* Set by the theme button; without it the device's own setting decides. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @theme inline {
