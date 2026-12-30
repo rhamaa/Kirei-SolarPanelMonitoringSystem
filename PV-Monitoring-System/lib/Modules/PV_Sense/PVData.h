@@ -13,6 +13,9 @@ static constexpr uint8_t kDefaultSlaveId = 0x06;
 static constexpr uint32_t kDefaultPollMs = 2000;
 static constexpr uint32_t kDefaultBaudRate = 9600;
 static constexpr uint32_t kDefaultResponseTimeoutMs = 500;
+// Default over voltage aki timbal 24V menurut manual JN-MPPT.
+static constexpr float kBatteryOverVoltageV = 31.0f;
+static constexpr uint16_t kBatteryOverVoltageBit = 0x0001;
 
 struct MpptData {
   float pvVoltage = 0.0f;

@@ -70,6 +70,9 @@ void dataTaskLoop(void* parameter) {
       if (gPVSensor.poll()) {
         if (gConfig.printDataToSerial) {
           gPVSensor.printLastData(Serial);
+          // Frame mentah untuk memeriksa posisi register fault.
+          Serial.print("[PV] RX: ");
+          gPVSensor.printLastResponse(Serial);
         }
       } else {
         Serial.printf("[PV] Poll gagal: %s (len=%u)\n",

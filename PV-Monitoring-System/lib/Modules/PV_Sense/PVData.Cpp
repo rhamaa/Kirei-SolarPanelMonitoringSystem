@@ -371,7 +371,12 @@ PollStatus PVData::parseResponse(const uint8_t* buffer, size_t length, MpptData&
   data.batteryVoltage = getRegister(registers, 2) * 0.1f;
   data.chargingStatus = static_cast<uint8_t>(getRegister(registers, 12) & 0xFFU);
   data.loadCurrent = getRegister(registers, 3) * 0.01f;
-  data.faultCode = getRegister(registers, 28);
+  // Bit 0 register 28 selalu 1 di JNGE AL40 walau baterai normal dan controller
+  // tidak menampilkan error, jadi over voltage dihitung dari tegangan terukur.
+  data.faultCode = getRegister(registers, 28) & ~kBatteryOverVoltageBit;
+  if (data.batteryVoltage >= kBatteryOverVoltageV) {
+    data.faultCode |= kBatteryOverVoltageBit;
+  }
   data.loadPower = data.loadCurrent * data.batteryVoltage;
   data.timestampMs = millis();
 
